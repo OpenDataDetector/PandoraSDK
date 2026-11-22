@@ -95,6 +95,7 @@ StatusCode ClusterFitHelper::FitFullCluster(const Cluster *const pCluster, Clust
         return STATUS_CODE_OUT_OF_RANGE;
 
     ClusterFitPointList clusterFitPointList;
+    clusterFitPointList.reserve(pCluster->GetNCaloHits());
     for (const OrderedCaloHitList::value_type &layerIter : orderedCaloHitList)
     {
         for (const CaloHit *const pCaloHit : *layerIter.second)
@@ -124,17 +125,14 @@ StatusCode ClusterFitHelper::FitLayers(const Cluster *const pCluster, const unsi
         return STATUS_CODE_OUT_OF_RANGE;
 
     ClusterFitPointList clusterFitPointList;
-    for (const OrderedCaloHitList::value_type &layerIter : orderedCaloHitList)
+    for (OrderedCaloHitList::const_iterator iter = orderedCaloHitList.lower_bound(startLayer), iterEnd = orderedCaloHitList.end(); iter != iterEnd; ++iter)
     {
-        const unsigned int pseudoLayer(layerIter.first);
-
-        if (startLayer > pseudoLayer)
-            continue;
+        const unsigned int pseudoLayer(iter->first);
 
         if (endLayer < pseudoLayer)
             break;
 
-        for (const CaloHit *const pCaloHit : *layerIter.second)
+        for (const CaloHit *const pCaloHit : *iter->second)
         {
             clusterFitPointList.push_back(ClusterFitPoint(pCaloHit));
         }
@@ -163,17 +161,15 @@ StatusCode ClusterFitHelper::FitLayerCentroids(const Cluster *const pCluster, co
             return STATUS_CODE_OUT_OF_RANGE;
 
         ClusterFitPointList clusterFitPointList;
-        for (const OrderedCaloHitList::value_type &layerIter : orderedCaloHitList)
+        clusterFitPointList.reserve(std::min(listSize, endLayer - startLayer + 1u));
+        for (OrderedCaloHitList::const_iterator iter = orderedCaloHitList.lower_bound(startLayer), iterEnd = orderedCaloHitList.end(); iter != iterEnd; ++iter)
         {
-            const unsigned int pseudoLayer(layerIter.first);
-
-            if (startLayer > pseudoLayer)
-                continue;
+            const unsigned int pseudoLayer(iter->first);
 
             if (endLayer < pseudoLayer)
                 break;
 
-            const unsigned int nCaloHits(layerIter.second->size());
+            const unsigned int nCaloHits(iter->second->size());
 
             if (0 == nCaloHits)
                 throw StatusCodeException(STATUS_CODE_FAILURE);
@@ -181,7 +177,7 @@ StatusCode ClusterFitHelper::FitLayerCentroids(const Cluster *const pCluster, co
             float cellLengthScaleSum(0.f), cellEnergySum(0.f);
             CartesianVector cellNormalVectorSum(0.f, 0.f, 0.f);
 
-            for (const CaloHit *const pCaloHit : *layerIter.second)
+            for (const CaloHit *const pCaloHit : *iter->second)
             {
                 cellLengthScaleSum += pCaloHit->GetCellLengthScale();
                 cellNormalVectorSum += pCaloHit->GetCellNormalVector();
@@ -239,7 +235,7 @@ StatusCode ClusterFitHelper::FitPoints(ClusterFitPointList &clusterFitPointList,
 StatusCode ClusterFitHelper::PerformLinearFit(const CartesianVector &centralPosition, const CartesianVector &centralDirection,
     ClusterFitPointList &clusterFitPointList, ClusterFitResult &clusterFitResult)
 {
-    std::sort(clusterFitPointList.begin(), clusterFitPointList.end());
+    // clusterFitPointList is already sorted by FitPoints (its sole caller)
 
     // Extract the data
     double sumP(0.), sumQ(0.), sumR(0.), sumWeights(0.);

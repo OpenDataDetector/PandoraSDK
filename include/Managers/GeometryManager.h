@@ -89,6 +89,7 @@ public:
     Granularity GetHitTypeGranularity(const HitType hitType) const;
 
 private:
+    Granularity GetHitTypeGranularitySlow(const HitType hitType) const;
     /**
      *  @brief  Create sub detector
      * 
@@ -145,11 +146,26 @@ private:
     LArTPCMap                   m_larTPCMap;                ///< Map from lar tpc volume id to lar tpc
     DetectorGapList             m_detectorGapList;          ///< List of gaps in the active detector volume
     HitTypeToGranularityMap     m_hitTypeToGranularityMap;  ///< The hit type to granularity map
+    Granularity                 m_fastGranularity[16];      ///< Fast O(1) granularity table for standard HitType enums
+    bool                        m_fastGranularityValid[16]; ///< Validity flags for m_fastGranularity
+    const SubDetector          *m_fastSubDetector[16];      ///< Fast O(1) unique subdetector lookup by SubDetectorType
+    unsigned int                m_fastSubDetectorCount[16]; ///< Count per SubDetectorType for uniqueness check
 
     const Pandora *const        m_pPandora;                 ///< The associated pandora object
 
     friend class PandoraApiImpl;
 };
+
+//------------------------------------------------------------------------------------------------------------------------------------------
+
+inline Granularity GeometryManager::GetHitTypeGranularity(const HitType hitType) const
+{
+    const unsigned int idx(static_cast<unsigned int>(hitType));
+    if ((idx < 16u) && m_fastGranularityValid[idx])
+        return m_fastGranularity[idx];
+
+    return this->GetHitTypeGranularitySlow(hitType);
+}
 
 //------------------------------------------------------------------------------------------------------------------------------------------
 

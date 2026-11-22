@@ -23,6 +23,22 @@ GeometryManager::GeometryManager(const Pandora *const pPandora) :
     m_hitTypeToGranularityMap(this->GetDefaultHitTypeToGranularityMap()),
     m_pPandora(pPandora)
 {
+    for (unsigned int i = 0; i < 16u; ++i)
+    {
+        m_fastGranularity[i] = VERY_FINE;
+        m_fastGranularityValid[i] = false;
+        m_fastSubDetector[i] = nullptr;
+        m_fastSubDetectorCount[i] = 0u;
+    }
+    for (const HitTypeToGranularityMap::value_type &kv : m_hitTypeToGranularityMap)
+    {
+        const unsigned int idx(static_cast<unsigned int>(kv.first));
+        if (idx < 16u)
+        {
+            m_fastGranularity[idx] = kv.second;
+            m_fastGranularityValid[idx] = true;
+        }
+    }
 }
 
 //------------------------------------------------------------------------------------------------------------------------------------------
@@ -48,6 +64,17 @@ const SubDetector &GeometryManager::GetSubDetector(const std::string &subDetecto
 
 const SubDetector &GeometryManager::GetSubDetector(const SubDetectorType subDetectorType) const
 {
+    const unsigned int idx(static_cast<unsigned int>(subDetectorType));
+    if (idx < 16u)
+    {
+        const unsigned int cnt(m_fastSubDetectorCount[idx]);
+        if (1u == cnt)
+            return *(m_fastSubDetector[idx]);
+        if (0u == cnt)
+            throw StatusCodeException(STATUS_CODE_NOT_FOUND);
+        throw StatusCodeException(STATUS_CODE_OUT_OF_RANGE);
+    }
+
     SubDetectorTypeMap::const_iterator iter = m_subDetectorTypeMap.find(subDetectorType);
 
     if (m_subDetectorTypeMap.end() == iter)
@@ -71,7 +98,7 @@ const LArTPC &GeometryManager::GetLArTPC() const
 
 //------------------------------------------------------------------------------------------------------------------------------------------
 
-Granularity GeometryManager::GetHitTypeGranularity(const HitType hitType) const
+Granularity GeometryManager::GetHitTypeGranularitySlow(const HitType hitType) const
 {
     HitTypeToGranularityMap::const_iterator iter = m_hitTypeToGranularityMap.find(hitType);
 
@@ -96,7 +123,14 @@ StatusCode GeometryManager::CreateSubDetector(const object_creation::Geometry::S
         if (!m_subDetectorMap.insert(SubDetectorMap::value_type(pSubDetector->GetSubDetectorName(), pSubDetector)).second)
             throw StatusCodeException(STATUS_CODE_FAILURE);
 
-        m_subDetectorTypeMap.insert(SubDetectorTypeMap::value_type(pSubDetector->GetSubDetectorType(), pSubDetector));
+        const SubDetectorType sdType(pSubDetector->GetSubDetectorType());
+        m_subDetectorTypeMap.insert(SubDetectorTypeMap::value_type(sdType, pSubDetector));
+        const unsigned int sdIdx(static_cast<unsigned int>(sdType));
+        if (sdIdx < 16u)
+        {
+            m_fastSubDetector[sdIdx] = pSubDetector;
+            ++m_fastSubDetectorCount[sdIdx];
+        }
     }
     catch (StatusCodeException &statusCodeException)
     {
@@ -178,6 +212,12 @@ StatusCode GeometryManager::EraseAllContent()
     m_subDetectorTypeMap.clear();
     m_detectorGapList.clear();
     m_hitTypeToGranularityMap.clear();
+    for (unsigned int i = 0; i < 16u; ++i)
+    {
+        m_fastGranularityValid[i] = false;
+        m_fastSubDetector[i] = nullptr;
+        m_fastSubDetectorCount[i] = 0u;
+    }
 
     return STATUS_CODE_SUCCESS;
 }
@@ -217,8 +257,14 @@ StatusCode GeometryManager::SetHitTypeGranularity(const HitType hitType, const G
     {
         m_hitTypeToGranularityMap[hitType] = granularity;
     }
+    const unsigned int idx(static_cast<unsigned int>(hitType));
+    if (idx < 16u)
+    {
+        m_fastGranularity[idx] = granularity;
+        m_fastGranularityValid[idx] = true;
+    }
 
-    return STATUS_CODE_SUCCESS;
+    return STATUS_CODE_SUCCESS;;
 }
 
 //------------------------------------------------------------------------------------------------------------------------------------------

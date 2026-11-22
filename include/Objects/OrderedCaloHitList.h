@@ -144,6 +144,11 @@ public:
     const_iterator find(const unsigned int index) const;
 
     /**
+     *  @brief  Returns an iterator pointing to the first element in the container whose layer is not less than index.
+     */
+    const_iterator lower_bound(const unsigned int index) const;
+
+    /**
      *  @brief  Returns the number of elements in the container.
      */
     unsigned int size() const;
@@ -204,6 +209,13 @@ inline OrderedCaloHitList::const_iterator OrderedCaloHitList::end() const
 inline OrderedCaloHitList::const_iterator OrderedCaloHitList::find(const unsigned int index) const
 {
     return m_theList.find(index);
+}
+
+//------------------------------------------------------------------------------------------------------------------------------------------
+
+inline OrderedCaloHitList::const_iterator OrderedCaloHitList::lower_bound(const unsigned int index) const
+{
+    return m_theList.lower_bound(index);
 }
 
 //------------------------------------------------------------------------------------------------------------------------------------------
