@@ -459,6 +459,8 @@ protected:
 
     TrackList                   m_associatedTrackList;          ///< The list of tracks associated with the cluster
     bool                        m_isAvailable;                  ///< Whether the cluster is available to be added to a particle flow object
+    mutable const ClusterList  *m_pOwnerClusterList;            ///< Owning ClusterManager list for O(1) iterator lookup
+    mutable ClusterList::iterator m_ownerListIter;              ///< Iterator into m_pOwnerClusterList
 
     friend class ClusterManager;
     friend class AlgorithmObjectManager<Cluster>;

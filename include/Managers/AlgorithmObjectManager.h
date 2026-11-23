@@ -174,8 +174,22 @@ protected:
      */
     virtual StatusCode EraseAllContent();
 
+    void OnObjectAddedToList(const T *const pT, const ObjectList *const pList, typename ObjectList::iterator iter) const;
+    typename ObjectList::iterator FindObjectInList(ObjectList *const pList, const T *const pT) const;
+    bool IsObjectInList(const ObjectList *const pList, const T *const pT) const;
+
     bool        m_canMakeNewObjects;            ///< Whether the manager is allowed to make new objects when requested by algorithms
 };
+
+template<>
+void AlgorithmObjectManager<Cluster>::OnObjectAddedToList(const Cluster *const pCluster, const ClusterList *const pList,
+    ClusterList::iterator iter) const;
+
+template<>
+ClusterList::iterator AlgorithmObjectManager<Cluster>::FindObjectInList(ClusterList *const pList, const Cluster *const pCluster) const;
+
+template<>
+bool AlgorithmObjectManager<Cluster>::IsObjectInList(const ClusterList *const pList, const Cluster *const pCluster) const;
 
 } // namespace pandora
 

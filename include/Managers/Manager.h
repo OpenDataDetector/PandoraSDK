@@ -39,7 +39,7 @@ public:
     virtual ~Manager();
 
 protected:
-    typedef MANAGED_CONTAINER<const T *> ObjectList;
+    typedef typename ManagedObjectContainer<T>::Type ObjectList;
 
     /**
      *  @brief  Get a list

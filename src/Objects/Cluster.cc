@@ -240,7 +240,9 @@ Cluster::Cluster(const object_creation::Cluster::Parameters &parameters) :
     m_initialDirection(0.f, 0.f, 0.f),
     m_isDirectionUpToDate(false),
     m_isFitUpToDate(false),
-    m_isAvailable(true)
+    m_isAvailable(true),
+    m_pOwnerClusterList(nullptr),
+    m_ownerListIter()
 {
     if (parameters.m_caloHitList.empty() && parameters.m_isolatedCaloHitList.empty() && !parameters.m_pTrack.IsInitialized())
         throw StatusCodeException(STATUS_CODE_INVALID_PARAMETER);
@@ -306,7 +308,11 @@ StatusCode Cluster::AddCaloHit(const CaloHit *const pCaloHit)
 
     const unsigned int pseudoLayer(pCaloHit->GetPseudoLayer());
     if (pseudoLayer >= m_sumXYZByPseudoLayer.size())
+    {
+        if (m_sumXYZByPseudoLayer.capacity() < 64u)
+            m_sumXYZByPseudoLayer.reserve(std::max<size_t>(64u, pseudoLayer + 1u));
         m_sumXYZByPseudoLayer.resize(pseudoLayer + 1, SimplePoint{{0., 0., 0.}, 0});
+    }
 
     SimplePoint &mypoint = m_sumXYZByPseudoLayer[pseudoLayer];
     if (mypoint.m_nHits > 0)

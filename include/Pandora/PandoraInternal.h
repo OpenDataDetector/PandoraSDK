@@ -17,6 +17,8 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <tuple>
+#include <type_traits>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -466,7 +468,25 @@ inline void MyList<T>::clear()
 
 #define MANAGED_CONTAINER std::list
 
-typedef MANAGED_CONTAINER<const CaloHit *> CaloHitList;
+template <typename T>
+struct ManagedObjectContainer
+{
+    typedef MANAGED_CONTAINER<const typename std::remove_cv<T>::type *> Type;
+};
+
+template <>
+struct ManagedObjectContainer<CaloHit>
+{
+    typedef std::vector<const CaloHit *> Type;
+};
+
+template <>
+struct ManagedObjectContainer<const CaloHit>
+{
+    typedef std::vector<const CaloHit *> Type;
+};
+
+typedef ManagedObjectContainer<CaloHit>::Type CaloHitList;
 typedef MANAGED_CONTAINER<const Cluster *> ClusterList;
 typedef MANAGED_CONTAINER<const DetectorGap *> DetectorGapList;
 typedef MANAGED_CONTAINER<const LArTPC *> LArTPCList;

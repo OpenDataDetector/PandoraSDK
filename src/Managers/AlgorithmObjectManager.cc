@@ -13,9 +13,56 @@
 #include "Objects/Vertex.h"
 
 #include <algorithm>
+#include <iterator>
 
 namespace pandora
 {
+
+template<typename T>
+void AlgorithmObjectManager<T>::OnObjectAddedToList(const T *const, const ObjectList *const, typename ObjectList::iterator) const
+{
+}
+
+template<>
+void AlgorithmObjectManager<Cluster>::OnObjectAddedToList(const Cluster *const pCluster, const ClusterList *const pList,
+    ClusterList::iterator iter) const
+{
+    pCluster->m_pOwnerClusterList = pList;
+    pCluster->m_ownerListIter = iter;
+}
+
+template<typename T>
+typename AlgorithmObjectManager<T>::ObjectList::iterator AlgorithmObjectManager<T>::FindObjectInList(
+    ObjectList *const pList, const T *const pT) const
+{
+    return std::find(pList->begin(), pList->end(), pT);
+}
+
+template<>
+ClusterList::iterator AlgorithmObjectManager<Cluster>::FindObjectInList(ClusterList *const pList, const Cluster *const pCluster) const
+{
+    if ((pCluster->m_pOwnerClusterList == pList) && (pCluster->m_ownerListIter != pList->end()) && (*(pCluster->m_ownerListIter) == pCluster))
+        return pCluster->m_ownerListIter;
+    return std::find(pList->begin(), pList->end(), pCluster);
+}
+
+template<typename T>
+bool AlgorithmObjectManager<T>::IsObjectInList(const ObjectList *const pList, const T *const pT) const
+{
+    return (pList->end() != std::find(pList->begin(), pList->end(), pT));
+}
+
+template<>
+bool AlgorithmObjectManager<Cluster>::IsObjectInList(const ClusterList *const pList, const Cluster *const pCluster) const
+{
+    if (pList->empty())
+        return false;
+    if (pCluster->m_pOwnerClusterList == pList)
+        return true;
+    if (nullptr != pCluster->m_pOwnerClusterList)
+        return false;
+    return (pList->end() != std::find(pList->begin(), pList->end(), pCluster));
+}
 
 template<typename T>
 AlgorithmObjectManager<T>::AlgorithmObjectManager(const Pandora *const pPandora) :
@@ -114,12 +161,14 @@ StatusCode AlgorithmObjectManager<T>::MoveObjectsBetweenLists(const std::string 
 
     if (!pObjectSubset)
     {
+        const bool targetWasEmpty(targetListIter->second->empty());
         for (const T *const pT : *sourceListIter->second)
         {
-            if (targetListIter->second->end() != std::find(targetListIter->second->begin(), targetListIter->second->end(), pT))
+            if (!targetWasEmpty && this->IsObjectInList(targetListIter->second, pT))
                 return STATUS_CODE_ALREADY_PRESENT;
 
             targetListIter->second->push_back(pT);
+            this->OnObjectAddedToList(pT, targetListIter->second, std::prev(targetListIter->second->end()));
         }
 
         sourceListIter->second->clear();
@@ -131,16 +180,17 @@ StatusCode AlgorithmObjectManager<T>::MoveObjectsBetweenLists(const std::string 
 
         for (const T *const pT : *pObjectSubset)
         {
-            typename ObjectList::iterator objectIter = std::find(sourceListIter->second->begin(), sourceListIter->second->end(), pT);
+            typename ObjectList::iterator objectIter = this->FindObjectInList(sourceListIter->second, pT);
 
             if (sourceListIter->second->end() == objectIter)
                 return STATUS_CODE_NOT_FOUND;
 
-            if (targetListIter->second->end() != std::find(targetListIter->second->begin(), targetListIter->second->end(), pT))
+            if (this->IsObjectInList(targetListIter->second, pT))
                 return STATUS_CODE_ALREADY_PRESENT;
 
             targetListIter->second->push_back(pT);
             objectIter = sourceListIter->second->erase(objectIter);
+            this->OnObjectAddedToList(pT, targetListIter->second, std::prev(targetListIter->second->end()));
         }
     }
 
@@ -183,6 +233,8 @@ StatusCode AlgorithmObjectManager<T>::ReorderCurrentList(const ObjectList &order
         return STATUS_CODE_INVALID_PARAMETER;
 
     *listIter->second = orderedList;
+    for (typename ObjectList::iterator it = listIter->second->begin(), itEnd = listIter->second->end(); it != itEnd; ++it)
+        this->OnObjectAddedToList(*it, listIter->second, it);
     Manager<T>::BumpStateEpoch();
     return STATUS_CODE_SUCCESS;
 }
@@ -197,7 +249,7 @@ StatusCode AlgorithmObjectManager<T>::DeleteObject(const T *const pT, const std:
     if (Manager<T>::m_nameToListMap.end() == listIter)
         return STATUS_CODE_NOT_FOUND;
 
-    typename ObjectList::iterator deletionIter = std::find(listIter->second->begin(), listIter->second->end(), pT);
+    typename ObjectList::iterator deletionIter = this->FindObjectInList(listIter->second, pT);
 
     if (listIter->second->end() == deletionIter)
         return STATUS_CODE_NOT_FOUND;
@@ -224,7 +276,7 @@ StatusCode AlgorithmObjectManager<T>::DeleteObjects(const ObjectList &objectList
 
     for (const T *const pT : objectList)
     {
-        typename ObjectList::iterator deletionIter = std::find(listIter->second->begin(), listIter->second->end(), pT);
+        typename ObjectList::iterator deletionIter = this->FindObjectInList(listIter->second, pT);
 
         if (listIter->second->end() == deletionIter)
             return STATUS_CODE_NOT_FOUND;

@@ -13,6 +13,7 @@
 #include "Pandora/ObjectFactory.h"
 
 #include <algorithm>
+#include <iterator>
 
 namespace pandora
 {
@@ -53,6 +54,8 @@ StatusCode ClusterManager::Create(const object_creation::Cluster::Parameters &pa
              throw StatusCodeException(STATUS_CODE_FAILURE);
 
         iter->second->push_back(pCluster);
+        pCluster->m_pOwnerClusterList = iter->second;
+        pCluster->m_ownerListIter = std::prev(iter->second->end());
         this->BumpStateEpoch();
         return STATUS_CODE_SUCCESS;
     }
@@ -148,11 +151,63 @@ StatusCode ClusterManager::RemoveIsolatedFromCluster(const Cluster *const pClust
 
 //------------------------------------------------------------------------------------------------------------------------------------------
 
+StatusCode ClusterManager::MergeAndDeleteClusters(const Cluster *const pClusterToEnlarge, const Cluster *const pClusterToDelete)
+{
+    if (pClusterToEnlarge == pClusterToDelete)
+        return STATUS_CODE_INVALID_PARAMETER;
+
+    if (m_currentListName.empty())
+        return STATUS_CODE_NOT_INITIALIZED;
+
+    NameToListMap::iterator listIter = m_nameToListMap.find(m_currentListName);
+    if (m_nameToListMap.end() == listIter)
+        return STATUS_CODE_NOT_INITIALIZED;
+
+    ClusterList *const pList(listIter->second);
+    ClusterList::iterator clusterToEnlargeIter = this->FindObjectInList(pList, pClusterToEnlarge);
+    ClusterList::iterator clusterToDeleteIter = this->FindObjectInList(pList, pClusterToDelete);
+
+    if ((pList->end() == clusterToEnlargeIter) || (pList->end() == clusterToDeleteIter))
+        return STATUS_CODE_NOT_FOUND;
+
+    PANDORA_RETURN_RESULT_IF(STATUS_CODE_SUCCESS, !=, this->Modifiable(pClusterToEnlarge)->AddHitsFromSecondCluster(pClusterToDelete));
+
+    clusterToDeleteIter = pList->erase(clusterToDeleteIter);
+    delete pClusterToDelete;
+    this->BumpStateEpoch();
+
+    return STATUS_CODE_SUCCESS;
+}
+
+//------------------------------------------------------------------------------------------------------------------------------------------
+
 StatusCode ClusterManager::MergeAndDeleteClusters(const Cluster *const pClusterToEnlarge, const Cluster *const pClusterToDelete, const std::string &enlargeListName,
     const std::string &deleteListName)
 {
     if (pClusterToEnlarge == pClusterToDelete)
         return STATUS_CODE_INVALID_PARAMETER;
+
+    if (enlargeListName == deleteListName)
+    {
+        NameToListMap::iterator listIter = m_nameToListMap.find(enlargeListName);
+        if (m_nameToListMap.end() == listIter)
+            return STATUS_CODE_NOT_INITIALIZED;
+
+        ClusterList *const pList(listIter->second);
+        ClusterList::iterator clusterToEnlargeIter = this->FindObjectInList(pList, pClusterToEnlarge);
+        ClusterList::iterator clusterToDeleteIter = this->FindObjectInList(pList, pClusterToDelete);
+
+        if ((pList->end() == clusterToEnlargeIter) || (pList->end() == clusterToDeleteIter))
+            return STATUS_CODE_NOT_FOUND;
+
+        PANDORA_RETURN_RESULT_IF(STATUS_CODE_SUCCESS, !=, this->Modifiable(pClusterToEnlarge)->AddHitsFromSecondCluster(pClusterToDelete));
+
+        clusterToDeleteIter = pList->erase(clusterToDeleteIter);
+        delete pClusterToDelete;
+        this->BumpStateEpoch();
+
+        return STATUS_CODE_SUCCESS;
+    }
 
     NameToListMap::iterator enlargeListIter = m_nameToListMap.find(enlargeListName);
     NameToListMap::iterator deleteListIter = m_nameToListMap.find(deleteListName);
@@ -160,8 +215,8 @@ StatusCode ClusterManager::MergeAndDeleteClusters(const Cluster *const pClusterT
     if ((m_nameToListMap.end() == enlargeListIter) || (m_nameToListMap.end() == deleteListIter))
         return STATUS_CODE_NOT_INITIALIZED;
 
-    ClusterList::iterator clusterToEnlargeIter = std::find(enlargeListIter->second->begin(), enlargeListIter->second->end(), pClusterToEnlarge);
-    ClusterList::iterator clusterToDeleteIter = std::find(deleteListIter->second->begin(), deleteListIter->second->end(), pClusterToDelete);
+    ClusterList::iterator clusterToEnlargeIter = this->FindObjectInList(enlargeListIter->second, pClusterToEnlarge);
+    ClusterList::iterator clusterToDeleteIter = this->FindObjectInList(deleteListIter->second, pClusterToDelete);
 
     if ((enlargeListIter->second->end() == clusterToEnlargeIter) || (deleteListIter->second->end() == clusterToDeleteIter))
         return STATUS_CODE_NOT_FOUND;

@@ -13,7 +13,9 @@
 #include "Pandora/PandoraInternal.h"
 #include "Pandora/StatusCodes.h"
 
-#include <map>
+#include <algorithm>
+#include <utility>
+#include <vector>
 
 namespace pandora
 {
@@ -24,7 +26,7 @@ namespace pandora
 class OrderedCaloHitList
 {
 public:
-    typedef std::map<unsigned int, CaloHitList *> TheList;
+    typedef std::vector<std::pair<unsigned int, CaloHitList *> > TheList;
     typedef TheList::value_type value_type;
     typedef TheList::const_iterator const_iterator;
     typedef TheList::const_reverse_iterator const_reverse_iterator;
@@ -208,14 +210,31 @@ inline OrderedCaloHitList::const_iterator OrderedCaloHitList::end() const
 
 inline OrderedCaloHitList::const_iterator OrderedCaloHitList::find(const unsigned int index) const
 {
-    return m_theList.find(index);
+    if (m_theList.empty())
+        return m_theList.end();
+    if (m_theList.back().first < index)
+        return m_theList.end();
+    if (m_theList.back().first == index)
+        return (m_theList.end() - 1);
+    if (m_theList.front().first == index)
+        return m_theList.begin();
+
+    const_iterator iter = std::lower_bound(m_theList.begin(), m_theList.end(), index,
+        [](const value_type &lhs, const unsigned int rhs) -> bool { return (lhs.first < rhs); });
+    return ((iter != m_theList.end()) && (iter->first == index)) ? iter : m_theList.end();
 }
 
 //------------------------------------------------------------------------------------------------------------------------------------------
 
 inline OrderedCaloHitList::const_iterator OrderedCaloHitList::lower_bound(const unsigned int index) const
 {
-    return m_theList.lower_bound(index);
+    if (m_theList.empty() || (m_theList.front().first >= index))
+        return m_theList.begin();
+    if (m_theList.back().first < index)
+        return m_theList.end();
+
+    return std::lower_bound(m_theList.begin(), m_theList.end(), index,
+        [](const value_type &lhs, const unsigned int rhs) -> bool { return (lhs.first < rhs); });
 }
 
 //------------------------------------------------------------------------------------------------------------------------------------------

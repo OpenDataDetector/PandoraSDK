@@ -20,6 +20,66 @@
 namespace pandora
 {
 
+namespace
+{
+template <typename U, typename Compare>
+inline void SortManagedList(std::list<U> &list, Compare comp)
+{
+    list.sort(comp);
+}
+
+template <typename U, typename Compare>
+inline void SortManagedList(std::vector<U> &vec, Compare comp)
+{
+    std::stable_sort(vec.begin(), vec.end(), comp);
+}
+
+template <typename U>
+inline void ReserveManagedList(std::list<U> &, const size_t)
+{
+}
+
+template <typename U>
+inline void ReserveManagedList(std::vector<U> &vec, const size_t n)
+{
+    if (vec.capacity() < n)
+        vec.reserve(n);
+}
+
+template <typename Container>
+inline bool HasNoDuplicatesFast(const Container &c)
+{
+    const size_t n(c.size());
+    if (n <= 1u)
+        return true;
+
+    thread_local std::vector<const void *> s_ptrs;
+    s_ptrs.clear();
+    if (s_ptrs.capacity() < n)
+        s_ptrs.reserve(n);
+    for (const auto *p : c)
+        s_ptrs.push_back(static_cast<const void *>(p));
+
+    if (n <= 32u)
+    {
+        const void *const *const d(s_ptrs.data());
+        for (size_t i = 1u; i < n; ++i)
+        {
+            const void *const cur(d[i]);
+            for (size_t j = 0u; j < i; ++j)
+            {
+                if (d[j] == cur)
+                    return false;
+            }
+        }
+        return true;
+    }
+
+    std::sort(s_ptrs.begin(), s_ptrs.end());
+    return (s_ptrs.end() == std::adjacent_find(s_ptrs.begin(), s_ptrs.end()));
+}
+} // namespace
+
 template<typename T>
 InputObjectManager<T>::InputObjectManager(const Pandora *const pPandora) :
     Manager<T>(pPandora),
@@ -45,7 +105,7 @@ StatusCode InputObjectManager<T>::CreateInputList()
         return STATUS_CODE_FAILURE;
 
     // ATTN Defined ordering of input objects. After this, algorithms must control object sorting.
-    existingListIter->second->sort(PointerLessThan<T>());
+    SortManagedList(*existingListIter->second, PointerLessThan<T>());
 
     Manager<T>::m_currentListName = m_inputListName;
     Manager<T>::BumpStateEpoch();
@@ -107,6 +167,15 @@ StatusCode InputObjectManager<T>::AddObjectsToList(const std::string &listName, 
 
     if (objectList.empty())
         return STATUS_CODE_SUCCESS;
+
+    if (pSavedList->empty() && HasNoDuplicatesFast(objectList))
+    {
+        *pSavedList = objectList;
+        Manager<T>::BumpStateEpoch();
+        return STATUS_CODE_SUCCESS;
+    }
+
+    ReserveManagedList(*pSavedList, pSavedList->size() + objectList.size());
 
     if ((pSavedList->size() + objectList.size()) <= 32u)
     {
