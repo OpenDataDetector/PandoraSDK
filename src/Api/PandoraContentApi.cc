@@ -104,6 +104,13 @@ pandora::StatusCode PandoraContentApi::ReplaceCurrentList(const pandora::Algorit
 
 //------------------------------------------------------------------------------------------------------------------------------------------
 
+pandora::StatusCode PandoraContentApi::ReorderCurrentClusterList(const pandora::Algorithm &algorithm, const pandora::ClusterList &orderedClusterList)
+{
+    return algorithm.GetPandora().GetPandoraContentApiImpl()->ReorderCurrentClusterList(orderedClusterList);
+}
+
+//------------------------------------------------------------------------------------------------------------------------------------------
+
 template <typename T>
 pandora::StatusCode PandoraContentApi::DropCurrentList(const pandora::Algorithm &algorithm)
 {

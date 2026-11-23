@@ -95,6 +95,11 @@ protected:
     virtual StatusCode TemporarilyReplaceCurrentList(const std::string &listName);
 
     /**
+     *  @brief  Replace the element ordering of the current list in O(N) without deleting or recreating objects
+     */
+    virtual StatusCode ReorderCurrentList(const ObjectList &orderedList);
+
+    /**
      *  @brief  Delete an object from a specified list
      * 
      *  @param  pCluster address of the object to delete

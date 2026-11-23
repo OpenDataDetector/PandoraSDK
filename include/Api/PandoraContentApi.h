@@ -152,6 +152,8 @@ public:
     template <typename T>
     static pandora::StatusCode ReplaceCurrentList(const pandora::Algorithm &algorithm, const std::string &newListName);
 
+    static pandora::StatusCode ReorderCurrentClusterList(const pandora::Algorithm &algorithm, const pandora::ClusterList &orderedClusterList);
+
     /**
      *  @brief  Drop the current list, returning the current list to its default empty/null state
      * 

@@ -105,10 +105,20 @@ public:
     const CaloHitReplacementList &GetCaloHitReplacementList() const;
 
 private:
-    CaloHitList                *m_pCaloHitList;                     ///< Address of the associated calo hit list
-    std::string                 m_caloHitListName;                  ///< The name of the associated calo hit list
-    CaloHitUsageMap             m_caloHitUsageMap;                  ///< The calo hit usage map
-    CaloHitReplacementList      m_caloHitReplacementList;           ///< The calo hit replacement list
+    struct FlatHitUsage
+    {
+        const CaloHit  *m_pCaloHit;
+        unsigned char   m_isAvailable;
+    };
+
+    void SyncUsageMap() const;
+
+    CaloHitList                        *m_pCaloHitList;                     ///< Address of the associated calo hit list
+    std::string                         m_caloHitListName;                  ///< The name of the associated calo hit list
+    std::vector<FlatHitUsage>           m_flatEntries;                      ///< Contiguous O(1) hit usage table
+    mutable CaloHitUsageMap             m_caloHitUsageMap;                  ///< Lazily materialized usage map
+    mutable bool                        m_usageMapSynced;                   ///< Whether m_caloHitUsageMap matches m_flatEntries
+    CaloHitReplacementList              m_caloHitReplacementList;           ///< The calo hit replacement list
 };
 
 //------------------------------------------------------------------------------------------------------------------------------------------
@@ -180,6 +190,9 @@ typedef std::vector<ReclusterMetadata *> ReclusterMetadataList;
 
 inline const CaloHitUsageMap &CaloHitMetadata::GetCaloHitUsageMap() const
 {
+    if (!m_usageMapSynced)
+        this->SyncUsageMap();
+
     return m_caloHitUsageMap;
 }
 

@@ -259,6 +259,8 @@ private:
     template <typename T>
     StatusCode TemporarilyReplaceCurrentList(const std::string &newListName) const;
 
+    StatusCode ReorderCurrentClusterList(const ClusterList &orderedClusterList) const;
+
     /**
      *  @brief  Create a temporary list and set it to be the current list, enabling object creation
      * 

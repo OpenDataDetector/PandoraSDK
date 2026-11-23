@@ -17,12 +17,24 @@ namespace pandora
 
 CaloHitMetadata::CaloHitMetadata(CaloHitList *const pCaloHitList, const std::string &caloHitListName, const bool initialHitAvailability) :
     m_pCaloHitList(pCaloHitList),
-    m_caloHitListName(caloHitListName)
+    m_caloHitListName(caloHitListName),
+    m_usageMapSynced(false)
 {
+    m_flatEntries.reserve(pCaloHitList->size());
+    const unsigned char initVal(initialHitAvailability ? 1u : 0u);
+
     for (const CaloHit *const pCaloHit : *pCaloHitList)
     {
-        if (!m_caloHitUsageMap.insert(CaloHitUsageMap::value_type(pCaloHit, initialHitAvailability)).second)
+        if ((pCaloHit->m_pMetaOwner == this) && (pCaloHit->m_metaSlot < m_flatEntries.size()) &&
+            (m_flatEntries[pCaloHit->m_metaSlot].m_pCaloHit == pCaloHit))
+        {
             throw StatusCodeException(STATUS_CODE_ALREADY_PRESENT);
+        }
+
+        const unsigned int slot(static_cast<unsigned int>(m_flatEntries.size()));
+        pCaloHit->m_pMetaOwner = this;
+        pCaloHit->m_metaSlot = slot;
+        m_flatEntries.push_back(FlatHitUsage{pCaloHit, initVal});
     }
 }
 
@@ -30,6 +42,12 @@ CaloHitMetadata::CaloHitMetadata(CaloHitList *const pCaloHitList, const std::str
 
 CaloHitMetadata::~CaloHitMetadata()
 {
+    for (const FlatHitUsage &entry : m_flatEntries)
+    {
+        if (entry.m_pCaloHit && (entry.m_pCaloHit->m_pMetaOwner == this))
+            entry.m_pCaloHit->m_pMetaOwner = nullptr;
+    }
+
     for (const CaloHitReplacement *const pCaloHitReplacement : m_caloHitReplacementList)
     {
         for (const CaloHit *const pCaloHit : pCaloHitReplacement->m_newCaloHits)
@@ -41,15 +59,42 @@ CaloHitMetadata::~CaloHitMetadata()
 
 //------------------------------------------------------------------------------------------------------------------------------------------
 
+void CaloHitMetadata::SyncUsageMap() const
+{
+    m_caloHitUsageMap.clear();
+    m_caloHitUsageMap.reserve(m_flatEntries.size());
+    for (const FlatHitUsage &entry : m_flatEntries)
+    {
+        if (entry.m_pCaloHit)
+            m_caloHitUsageMap.emplace(entry.m_pCaloHit, entry.m_isAvailable != 0u);
+    }
+    m_usageMapSynced = true;
+}
+
+//------------------------------------------------------------------------------------------------------------------------------------------
+
 template <>
 bool CaloHitMetadata::IsAvailable(const CaloHit *const pCaloHit) const
 {
-    CaloHitUsageMap::const_iterator usageMapIter = m_caloHitUsageMap.find(pCaloHit);
+    if ((pCaloHit->m_pMetaOwner == this) && (pCaloHit->m_metaSlot < m_flatEntries.size()))
+    {
+        const FlatHitUsage &entry = m_flatEntries[pCaloHit->m_metaSlot];
+        if (entry.m_pCaloHit == pCaloHit)
+            return (entry.m_isAvailable != 0u);
+    }
 
-    if ((m_caloHitUsageMap.end()) == usageMapIter || !usageMapIter->second)
-        return false;
+    const unsigned int nEntries(static_cast<unsigned int>(m_flatEntries.size()));
+    for (unsigned int i = 0; i < nEntries; ++i)
+    {
+        if (m_flatEntries[i].m_pCaloHit == pCaloHit)
+        {
+            pCaloHit->m_pMetaOwner = this;
+            pCaloHit->m_metaSlot = i;
+            return (m_flatEntries[i].m_isAvailable != 0u);
+        }
+    }
 
-    return true;
+    return false;
 }
 
 template <>
@@ -57,9 +102,7 @@ bool CaloHitMetadata::IsAvailable(const CaloHitList *const pCaloHitList) const
 {
     for (const CaloHit *const pCaloHit : *pCaloHitList)
     {
-        CaloHitUsageMap::const_iterator usageMapIter = m_caloHitUsageMap.find(pCaloHit);
-
-        if ((m_caloHitUsageMap.end()) == usageMapIter || !usageMapIter->second)
+        if (!this->IsAvailable(pCaloHit))
             return false;
     }
 
@@ -71,14 +114,33 @@ bool CaloHitMetadata::IsAvailable(const CaloHitList *const pCaloHitList) const
 template <>
 StatusCode CaloHitMetadata::SetAvailability(const CaloHit *const pCaloHit, bool isAvailable)
 {
-    CaloHitUsageMap::iterator usageMapIter = m_caloHitUsageMap.find(pCaloHit);
+    const unsigned char val(isAvailable ? 1u : 0u);
 
-    if (m_caloHitUsageMap.end() == usageMapIter)
-        return STATUS_CODE_NOT_FOUND;
+    if ((pCaloHit->m_pMetaOwner == this) && (pCaloHit->m_metaSlot < m_flatEntries.size()))
+    {
+        FlatHitUsage &entry = m_flatEntries[pCaloHit->m_metaSlot];
+        if (entry.m_pCaloHit == pCaloHit)
+        {
+            entry.m_isAvailable = val;
+            m_usageMapSynced = false;
+            return STATUS_CODE_SUCCESS;
+        }
+    }
 
-    usageMapIter->second = isAvailable;
+    const unsigned int nEntries(static_cast<unsigned int>(m_flatEntries.size()));
+    for (unsigned int i = 0; i < nEntries; ++i)
+    {
+        if (m_flatEntries[i].m_pCaloHit == pCaloHit)
+        {
+            pCaloHit->m_pMetaOwner = this;
+            pCaloHit->m_metaSlot = i;
+            m_flatEntries[i].m_isAvailable = val;
+            m_usageMapSynced = false;
+            return STATUS_CODE_SUCCESS;
+        }
+    }
 
-    return STATUS_CODE_SUCCESS;
+    return STATUS_CODE_NOT_FOUND;
 }
 
 template <>
@@ -86,12 +148,7 @@ StatusCode CaloHitMetadata::SetAvailability(const CaloHitList *const pCaloHitLis
 {
     for (const CaloHit *const pCaloHit : *pCaloHitList)
     {
-        CaloHitUsageMap::iterator usageMapIter = m_caloHitUsageMap.find(pCaloHit);
-
-        if (m_caloHitUsageMap.end() == usageMapIter)
-            return STATUS_CODE_NOT_FOUND;
-
-        usageMapIter->second = isAvailable;
+        PANDORA_RETURN_RESULT_IF(STATUS_CODE_SUCCESS, !=, this->SetAvailability(pCaloHit, isAvailable));
     }
 
     return STATUS_CODE_SUCCESS;
@@ -108,20 +165,13 @@ StatusCode CaloHitMetadata::Update(const CaloHitMetadata &caloHitMetadata)
         PANDORA_RETURN_RESULT_IF(STATUS_CODE_SUCCESS, !=, this->Update(*pCaloHitReplacement));
     }
 
-    const CaloHitUsageMap &caloHitUsageMap(caloHitMetadata.GetCaloHitUsageMap());
-
-    CaloHitVector caloHitVector;
-    for (const CaloHitUsageMap::value_type &mapEntry : caloHitUsageMap) caloHitVector.push_back(mapEntry.first);
-    std::sort(caloHitVector.begin(), caloHitVector.end(), PointerLessThan<CaloHit>());
-
-    for (const CaloHit *const pCaloHit : caloHitVector)
+    for (const FlatHitUsage &otherEntry : caloHitMetadata.m_flatEntries)
     {
-        CaloHitUsageMap::iterator usageMapIter = m_caloHitUsageMap.find(pCaloHit);
+        if (!otherEntry.m_pCaloHit)
+            continue;
 
-        if (m_caloHitUsageMap.end() == usageMapIter)
+        if (STATUS_CODE_SUCCESS != this->SetAvailability(otherEntry.m_pCaloHit, otherEntry.m_isAvailable != 0u))
             return STATUS_CODE_FAILURE;
-
-        usageMapIter->second = caloHitUsageMap.at(pCaloHit);
     }
 
     return STATUS_CODE_SUCCESS;
@@ -136,10 +186,17 @@ StatusCode CaloHitMetadata::Update(const CaloHitReplacement &caloHitReplacement)
         if (m_pCaloHitList->end() != std::find(m_pCaloHitList->begin(), m_pCaloHitList->end(), pCaloHit))
             return STATUS_CODE_ALREADY_PRESENT;
 
-        m_pCaloHitList->push_back(pCaloHit);
+        for (const FlatHitUsage &entry : m_flatEntries)
+        {
+            if (entry.m_pCaloHit == pCaloHit)
+                return STATUS_CODE_ALREADY_PRESENT;
+        }
 
-        if (!m_caloHitUsageMap.insert(CaloHitUsageMap::value_type(pCaloHit, true)).second)
-            return STATUS_CODE_ALREADY_PRESENT;
+        m_pCaloHitList->push_back(pCaloHit);
+        const unsigned int slot(static_cast<unsigned int>(m_flatEntries.size()));
+        pCaloHit->m_pMetaOwner = this;
+        pCaloHit->m_metaSlot = slot;
+        m_flatEntries.push_back(FlatHitUsage{pCaloHit, 1u});
     }
 
     if (m_pCaloHitList == &caloHitReplacement.m_oldCaloHits)
@@ -154,14 +211,25 @@ StatusCode CaloHitMetadata::Update(const CaloHitReplacement &caloHitReplacement)
 
         listIter = m_pCaloHitList->erase(listIter);
 
-        CaloHitUsageMap::iterator mapIter = m_caloHitUsageMap.find(pCaloHit);
+        bool found(false);
+        for (FlatHitUsage &entry : m_flatEntries)
+        {
+            if (entry.m_pCaloHit == pCaloHit)
+            {
+                if (pCaloHit->m_pMetaOwner == this)
+                    pCaloHit->m_pMetaOwner = nullptr;
+                entry.m_pCaloHit = nullptr;
+                entry.m_isAvailable = 0u;
+                found = true;
+                break;
+            }
+        }
 
-        if (m_caloHitUsageMap.end() == mapIter)
+        if (!found)
             return STATUS_CODE_FAILURE;
-
-        mapIter = m_caloHitUsageMap.erase(mapIter);
     }
 
+    m_usageMapSynced = false;
     m_caloHitReplacementList.push_back(new CaloHitReplacement(caloHitReplacement));
 
     return STATUS_CODE_SUCCESS;
@@ -171,12 +239,20 @@ StatusCode CaloHitMetadata::Update(const CaloHitReplacement &caloHitReplacement)
 
 void CaloHitMetadata::Clear()
 {
+    for (const FlatHitUsage &entry : m_flatEntries)
+    {
+        if (entry.m_pCaloHit && (entry.m_pCaloHit->m_pMetaOwner == this))
+            entry.m_pCaloHit->m_pMetaOwner = nullptr;
+    }
+
     for (const CaloHitReplacement *const pCaloHitReplacement : m_caloHitReplacementList)
         delete pCaloHitReplacement;
 
     m_pCaloHitList = nullptr;
     m_caloHitListName.clear();
+    m_flatEntries.clear();
     m_caloHitUsageMap.clear();
+    m_usageMapSynced = true;
     m_caloHitReplacementList.clear();
 }
 

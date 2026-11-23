@@ -36,12 +36,10 @@ const Track *Cluster::GetTrackSeed() const
 
 const CartesianVector Cluster::GetCentroid(const unsigned int pseudoLayer) const
 {
-    PointByPseudoLayerMap::const_iterator pointValueIter = m_sumXYZByPseudoLayer.find(pseudoLayer);
-
-    if (m_sumXYZByPseudoLayer.end() == pointValueIter)
+    if (pseudoLayer >= m_sumXYZByPseudoLayer.size())
         throw StatusCodeException(STATUS_CODE_FAILURE);
 
-    const SimplePoint &mypoint = pointValueIter->second;
+    const SimplePoint &mypoint = m_sumXYZByPseudoLayer[pseudoLayer];
 
     if (0 == mypoint.m_nHits)
         throw StatusCodeException(STATUS_CODE_FAILURE);
@@ -307,11 +305,12 @@ StatusCode Cluster::AddCaloHit(const CaloHit *const pCaloHit)
     m_hadronicEnergy += pCaloHit->GetHadronicEnergy();
 
     const unsigned int pseudoLayer(pCaloHit->GetPseudoLayer());
-    OrderedCaloHitList::const_iterator iter = m_orderedCaloHitList.find(pseudoLayer);
+    if (pseudoLayer >= m_sumXYZByPseudoLayer.size())
+        m_sumXYZByPseudoLayer.resize(pseudoLayer + 1, SimplePoint{{0., 0., 0.}, 0});
 
-    if ((m_orderedCaloHitList.end() != iter) && (iter->second->size() > 1))
+    SimplePoint &mypoint = m_sumXYZByPseudoLayer[pseudoLayer];
+    if (mypoint.m_nHits > 0)
     {
-        SimplePoint &mypoint = m_sumXYZByPseudoLayer[pseudoLayer];
         mypoint.m_xyzPositionSums[0] += x;
         mypoint.m_xyzPositionSums[1] += y;
         mypoint.m_xyzPositionSums[2] += z;
@@ -319,7 +318,6 @@ StatusCode Cluster::AddCaloHit(const CaloHit *const pCaloHit)
     }
     else
     {
-        SimplePoint &mypoint = m_sumXYZByPseudoLayer[pseudoLayer];
         mypoint.m_xyzPositionSums[0] = x;
         mypoint.m_xyzPositionSums[1] = y;
         mypoint.m_xyzPositionSums[2] = z;
@@ -363,7 +361,7 @@ StatusCode Cluster::RemoveCaloHit(const CaloHit *const pCaloHit)
 
     const unsigned int pseudoLayer(pCaloHit->GetPseudoLayer());
 
-    if (m_orderedCaloHitList.end() != m_orderedCaloHitList.find(pseudoLayer))
+    if ((pseudoLayer < m_sumXYZByPseudoLayer.size()) && (m_sumXYZByPseudoLayer[pseudoLayer].m_nHits > 1))
     {
         SimplePoint &mypoint = m_sumXYZByPseudoLayer[pseudoLayer];
         mypoint.m_xyzPositionSums[0] -= x;
@@ -371,9 +369,13 @@ StatusCode Cluster::RemoveCaloHit(const CaloHit *const pCaloHit)
         mypoint.m_xyzPositionSums[2] -= z;
         --mypoint.m_nHits;
     }
-    else
+    else if (pseudoLayer < m_sumXYZByPseudoLayer.size())
     {
-        m_sumXYZByPseudoLayer.erase(pseudoLayer);
+        SimplePoint &mypoint = m_sumXYZByPseudoLayer[pseudoLayer];
+        mypoint.m_xyzPositionSums[0] = 0.;
+        mypoint.m_xyzPositionSums[1] = 0.;
+        mypoint.m_xyzPositionSums[2] = 0.;
+        mypoint.m_nHits = 0;
     }
 
     if (pseudoLayer <= m_innerPseudoLayer.Get())
@@ -631,16 +633,17 @@ StatusCode Cluster::AddHitsFromSecondCluster(const Cluster *const pCluster)
     m_electromagneticEnergy += pCluster->GetElectromagneticEnergy();
     m_hadronicEnergy += pCluster->GetHadronicEnergy();
 
+    if (pCluster->m_sumXYZByPseudoLayer.size() > m_sumXYZByPseudoLayer.size())
+        m_sumXYZByPseudoLayer.resize(pCluster->m_sumXYZByPseudoLayer.size(), SimplePoint{{0., 0., 0.}, 0});
+
     // Loop over pseudo layers in second cluster
     for (const OrderedCaloHitList::value_type &layerEntry : orderedCaloHitList)
     {
         const unsigned int pseudoLayer(layerEntry.first);
-        OrderedCaloHitList::const_iterator currentIter = m_orderedCaloHitList.find(pseudoLayer);
-
         SimplePoint &mypoint = m_sumXYZByPseudoLayer[pseudoLayer];
-        const SimplePoint &theirpoint = pCluster->m_sumXYZByPseudoLayer.at(pseudoLayer);
+        const SimplePoint &theirpoint = pCluster->m_sumXYZByPseudoLayer[pseudoLayer];
 
-        if ((m_orderedCaloHitList.end() != currentIter) && (currentIter->second->size() > 1))
+        if ((mypoint.m_nHits + theirpoint.m_nHits) > 1)
         {
             mypoint.m_xyzPositionSums[0] += theirpoint.m_xyzPositionSums[0];
             mypoint.m_xyzPositionSums[1] += theirpoint.m_xyzPositionSums[1];

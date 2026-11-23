@@ -337,6 +337,8 @@ protected:
     float                   m_weight;                   ///< The calo hit weight, which may not be unity if the hit has been fragmented
     MCParticleWeightMap     m_mcParticleWeightMap;      ///< The mc particle weight map
     const void             *m_pParentAddress;           ///< The address of the parent calo hit in the user framework
+    mutable const void     *m_pMetaOwner{nullptr};      ///< Fast O(1) active CaloHitMetadata owner tag
+    mutable unsigned int    m_metaSlot{0};              ///< Fast O(1) slot index inside active CaloHitMetadata
 
     friend class CaloHitMetadata;
     friend class CaloHitManager;

@@ -164,6 +164,26 @@ StatusCode AlgorithmObjectManager<T>::TemporarilyReplaceCurrentList(const std::s
 //------------------------------------------------------------------------------------------------------------------------------------------
 
 template<typename T>
+StatusCode AlgorithmObjectManager<T>::ReorderCurrentList(const ObjectList &orderedList)
+{
+    typename Manager<T>::NameToListMap::iterator listIter = Manager<T>::m_nameToListMap.find(Manager<T>::m_currentListName);
+
+    if (Manager<T>::m_nameToListMap.end() == listIter)
+        return STATUS_CODE_NOT_FOUND;
+
+    if (listIter->second == &orderedList)
+        return STATUS_CODE_SUCCESS;
+
+    if (listIter->second->size() != orderedList.size())
+        return STATUS_CODE_INVALID_PARAMETER;
+
+    *listIter->second = orderedList;
+    return STATUS_CODE_SUCCESS;
+}
+
+//------------------------------------------------------------------------------------------------------------------------------------------
+
+template<typename T>
 StatusCode AlgorithmObjectManager<T>::DeleteObject(const T *const pT, const std::string &listName)
 {
     typename Manager<T>::NameToListMap::iterator listIter = Manager<T>::m_nameToListMap.find(listName);

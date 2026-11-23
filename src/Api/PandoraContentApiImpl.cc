@@ -455,8 +455,20 @@ StatusCode PandoraContentApiImpl::AddToCluster(const Cluster *const pCluster, co
 template <>
 StatusCode PandoraContentApiImpl::AddToCluster(const Cluster *const pCluster, const CaloHit *const pCaloHit) const
 {
-    const CaloHitList caloHitList(1, pCaloHit);
-    return this->AddToCluster(pCluster, &caloHitList);
+    if (!this->IsAddToClusterAllowed(pCluster, pCaloHit))
+        return STATUS_CODE_NOT_ALLOWED;
+
+    PANDORA_RETURN_RESULT_IF(STATUS_CODE_SUCCESS, !=, this->GetManager<Cluster>()->AddToCluster(pCluster, pCaloHit));
+    PANDORA_RETURN_RESULT_IF(STATUS_CODE_SUCCESS, !=, this->GetManager<CaloHit>()->SetAvailability(pCaloHit, false));
+
+    return STATUS_CODE_SUCCESS;
+}
+
+//------------------------------------------------------------------------------------------------------------------------------------------
+
+StatusCode PandoraContentApiImpl::ReorderCurrentClusterList(const ClusterList &orderedClusterList) const
+{
+    return this->GetManager<Cluster>()->ReorderCurrentList(orderedClusterList);
 }
 
 //------------------------------------------------------------------------------------------------------------------------------------------
@@ -495,8 +507,13 @@ StatusCode PandoraContentApiImpl::AddIsolatedToCluster(const Cluster *const pClu
 template <>
 StatusCode PandoraContentApiImpl::AddIsolatedToCluster(const Cluster *const pCluster, const CaloHit *const pCaloHit) const
 {
-    const CaloHitList caloHitList(1, pCaloHit);
-    return this->AddIsolatedToCluster(pCluster, &caloHitList);
+    if (!this->IsAddToClusterAllowed(pCluster, pCaloHit))
+        return STATUS_CODE_NOT_ALLOWED;
+
+    PANDORA_RETURN_RESULT_IF(STATUS_CODE_SUCCESS, !=, this->GetManager<Cluster>()->AddIsolatedToCluster(pCluster, pCaloHit));
+    PANDORA_RETURN_RESULT_IF(STATUS_CODE_SUCCESS, !=, this->GetManager<CaloHit>()->SetAvailability(pCaloHit, false));
+
+    return STATUS_CODE_SUCCESS;
 }
 
 //------------------------------------------------------------------------------------------------------------------------------------------
