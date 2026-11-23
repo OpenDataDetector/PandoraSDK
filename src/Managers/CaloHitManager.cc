@@ -77,6 +77,9 @@ StatusCode CaloHitManager::Create(const object_creation::CaloHit::Parameters &pa
 
 StatusCode CaloHitManager::AlterMetadata(const CaloHit *const pCaloHit, const object_creation::CaloHit::Metadata &metadata) const
 {
+    if (metadata.m_x0.IsInitialized())
+        this->BumpStateEpoch();
+
     return this->Modifiable(pCaloHit)->AlterMetadata(metadata);
 }
 
@@ -244,6 +247,7 @@ StatusCode CaloHitManager::FragmentCaloHit(const CaloHit *const pOriginalCaloHit
         PANDORA_RETURN_RESULT_IF(STATUS_CODE_SUCCESS, !=, this->Update(caloHitReplacement));
     }
 
+    this->BumpStateEpoch();
     return STATUS_CODE_SUCCESS;
 }
 
@@ -280,6 +284,7 @@ StatusCode CaloHitManager::MergeCaloHitFragments(const CaloHit *const pFragmentC
         PANDORA_RETURN_RESULT_IF(STATUS_CODE_SUCCESS, !=, this->Update(caloHitReplacement));
     }
 
+    this->BumpStateEpoch();
     return STATUS_CODE_SUCCESS;
 }
 
@@ -361,9 +366,9 @@ StatusCode CaloHitManager::PrepareForClustering(const Algorithm *const pAlgorith
     const CaloHitList &caloHitList(m_pCurrentReclusterMetadata->GetCaloHitList());
 
     std::string caloHitListName;
-    PANDORA_RETURN_RESULT_IF(STATUS_CODE_SUCCESS, !=, InputObjectManager<CaloHit>::CreateTemporaryListAndSetCurrent(pAlgorithm, caloHitList,
-        caloHitListName));
+    PANDORA_RETURN_RESULT_IF(STATUS_CODE_SUCCESS, !=, Manager<CaloHit>::CreateTemporaryListAndSetCurrent(pAlgorithm, caloHitListName));
     CaloHitList *const pCaloHitList = m_nameToListMap[caloHitListName];
+    *pCaloHitList = caloHitList;
 
     PANDORA_RETURN_RESULT_IF(STATUS_CODE_SUCCESS, !=, m_pCurrentReclusterMetadata->CreateCaloHitMetadata(pCaloHitList, caloHitListName,
         newReclusterListName, true));

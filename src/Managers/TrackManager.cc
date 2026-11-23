@@ -51,6 +51,7 @@ StatusCode TrackManager::Create(const object_creation::Track::Parameters &parame
             throw StatusCodeException(STATUS_CODE_ALREADY_PRESENT);
 
         inputIter->second->push_back(pTrack);
+        this->BumpStateEpoch();
         return STATUS_CODE_SUCCESS;
     }
     catch (StatusCodeException &statusCodeException)
@@ -212,6 +213,7 @@ StatusCode TrackManager::AddParentDaughterAssociations() const
         }
     }
 
+    this->BumpStateEpoch();
     return STATUS_CODE_SUCCESS;
 }
 
@@ -252,6 +254,7 @@ StatusCode TrackManager::AddSiblingAssociations() const
         }
     }
 
+    this->BumpStateEpoch();
     return STATUS_CODE_SUCCESS;
 }
 
@@ -259,14 +262,20 @@ StatusCode TrackManager::AddSiblingAssociations() const
 
 StatusCode TrackManager::SetAssociatedCluster(const Track *const pTrack, const Cluster *const pCluster) const
 {
-    return this->Modifiable(pTrack)->SetAssociatedCluster(pCluster);
+    const StatusCode sc(this->Modifiable(pTrack)->SetAssociatedCluster(pCluster));
+    if (STATUS_CODE_SUCCESS == sc)
+        this->BumpStateEpoch();
+    return sc;
 }
 
 //------------------------------------------------------------------------------------------------------------------------------------------
 
 StatusCode TrackManager::RemoveAssociatedCluster(const Track *const pTrack, const Cluster *const pCluster) const
 {
-    return this->Modifiable(pTrack)->RemoveAssociatedCluster(pCluster);
+    const StatusCode sc(this->Modifiable(pTrack)->RemoveAssociatedCluster(pCluster));
+    if (STATUS_CODE_SUCCESS == sc)
+        this->BumpStateEpoch();
+    return sc;
 }
 
 //------------------------------------------------------------------------------------------------------------------------------------------

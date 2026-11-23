@@ -17,7 +17,8 @@ template<typename T>
 Manager<T>::Manager(const Pandora *const pPandora) :
     m_nullListName("NullList"),
     m_pPandora(pPandora),
-    m_currentListName(m_nullListName)
+    m_currentListName(m_nullListName),
+    m_stateEpoch(1ULL)
 {
 }
 
@@ -101,7 +102,16 @@ inline StatusCode Manager<T>::GetAlgorithmInputListName(const Algorithm *const p
 template<typename T>
 StatusCode Manager<T>::ResetCurrentListToAlgorithmInputList(const Algorithm *const pAlgorithm)
 {
-    return this->GetAlgorithmInputListName(pAlgorithm, m_currentListName);
+    std::string inputListName;
+    PANDORA_RETURN_RESULT_IF(STATUS_CODE_SUCCESS, !=, this->GetAlgorithmInputListName(pAlgorithm, inputListName));
+
+    if (m_currentListName != inputListName)
+    {
+        m_currentListName = inputListName;
+        ++m_stateEpoch;
+    }
+
+    return STATUS_CODE_SUCCESS;
 }
 
 //------------------------------------------------------------------------------------------------------------------------------------------
@@ -117,6 +127,9 @@ StatusCode Manager<T>::ReplaceCurrentAndAlgorithmInputLists(const Algorithm *con
 
     if (m_algorithmInfoMap.end() == m_algorithmInfoMap.find(pAlgorithm))
         return STATUS_CODE_FAILURE;
+
+    if (m_currentListName != listName)
+        ++m_stateEpoch;
 
     m_currentListName = listName;
 
@@ -168,6 +181,7 @@ StatusCode Manager<T>::RenameList(const std::string &oldListName, const std::str
             mapEntry.second.m_parentListName = newListName;
     }
 
+    ++m_stateEpoch;
     return STATUS_CODE_SUCCESS;
 }
 
@@ -188,6 +202,7 @@ StatusCode Manager<T>::CreateTemporaryListAndSetCurrent(const Algorithm *const p
 
     m_nameToListMap[temporaryListName] = new ObjectList;
     m_currentListName = temporaryListName;
+    ++m_stateEpoch;
 
     return STATUS_CODE_SUCCESS;
 }
@@ -232,6 +247,9 @@ StatusCode Manager<T>::ResetAlgorithmInfo(const Algorithm *const pAlgorithm, boo
         delete pObjectList;
     }
 
+    if (!algorithmIter->second.m_temporaryListNames.empty() || (m_currentListName != algorithmIter->second.m_parentListName))
+        ++m_stateEpoch;
+
     algorithmIter->second.m_temporaryListNames.clear();
     m_currentListName = algorithmIter->second.m_parentListName;
 
@@ -264,6 +282,7 @@ StatusCode Manager<T>::EraseAllContent()
     m_nameToListMap.clear();
     m_savedLists.clear();
     m_algorithmInfoMap.clear();
+    ++m_stateEpoch;
 
     return STATUS_CODE_SUCCESS;
 }

@@ -145,6 +145,7 @@ StatusCode AlgorithmObjectManager<T>::MoveObjectsBetweenLists(const std::string 
     }
 
     m_canMakeNewObjects = false;
+    Manager<T>::BumpStateEpoch();
     return STATUS_CODE_SUCCESS;
 }
 
@@ -157,7 +158,11 @@ StatusCode AlgorithmObjectManager<T>::TemporarilyReplaceCurrentList(const std::s
         return STATUS_CODE_NOT_FOUND;
 
     m_canMakeNewObjects = false;
-    Manager<T>::m_currentListName = listName;
+    if (Manager<T>::m_currentListName != listName)
+    {
+        Manager<T>::m_currentListName = listName;
+        Manager<T>::BumpStateEpoch();
+    }
     return STATUS_CODE_SUCCESS;
 }
 
@@ -178,6 +183,7 @@ StatusCode AlgorithmObjectManager<T>::ReorderCurrentList(const ObjectList &order
         return STATUS_CODE_INVALID_PARAMETER;
 
     *listIter->second = orderedList;
+    Manager<T>::BumpStateEpoch();
     return STATUS_CODE_SUCCESS;
 }
 
@@ -198,6 +204,7 @@ StatusCode AlgorithmObjectManager<T>::DeleteObject(const T *const pT, const std:
 
     deletionIter = listIter->second->erase(deletionIter);
     delete pT;
+    Manager<T>::BumpStateEpoch();
 
     return STATUS_CODE_SUCCESS;
 }
@@ -224,6 +231,7 @@ StatusCode AlgorithmObjectManager<T>::DeleteObjects(const ObjectList &objectList
 
         deletionIter = listIter->second->erase(deletionIter);
         delete pT;
+        Manager<T>::BumpStateEpoch();
     }
 
     return STATUS_CODE_SUCCESS;
@@ -254,6 +262,7 @@ StatusCode AlgorithmObjectManager<T>::DeleteTemporaryObjects(const Algorithm *co
         delete pT;
 
     listIter->second->clear();
+    Manager<T>::BumpStateEpoch();
     return STATUS_CODE_SUCCESS;
 }
 

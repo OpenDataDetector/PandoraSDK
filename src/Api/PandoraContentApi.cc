@@ -298,6 +298,26 @@ pandora::StatusCode PandoraContentApi::RemoveAllTrackClusterAssociations(const p
 
 //------------------------------------------------------------------------------------------------------------------------------------------
 
+bool PandoraContentApi::IsTrackClusterAssociationValid(const pandora::Algorithm &algorithm, const float lowEnergyCut,
+    const float maxTrackClusterDistance, const unsigned int maxSearchLayer, const float parallelDistanceCut,
+    const float minTrackClusterCosAngle)
+{
+    return algorithm.GetPandora().GetPandoraContentApiImpl()->IsTrackClusterAssociationValid(lowEnergyCut, maxTrackClusterDistance,
+        maxSearchLayer, parallelDistanceCut, minTrackClusterCosAngle);
+}
+
+//------------------------------------------------------------------------------------------------------------------------------------------
+
+void PandoraContentApi::RecordTrackClusterAssociation(const pandora::Algorithm &algorithm, const float lowEnergyCut,
+    const float maxTrackClusterDistance, const unsigned int maxSearchLayer, const float parallelDistanceCut,
+    const float minTrackClusterCosAngle)
+{
+    algorithm.GetPandora().GetPandoraContentApiImpl()->RecordTrackClusterAssociation(lowEnergyCut, maxTrackClusterDistance,
+        maxSearchLayer, parallelDistanceCut, minTrackClusterCosAngle);
+}
+
+//------------------------------------------------------------------------------------------------------------------------------------------
+
 pandora::StatusCode PandoraContentApi::RemoveAllMCParticleRelationships(const pandora::Algorithm &algorithm)
 {
     return algorithm.GetPandora().GetPandoraContentApiImpl()->RemoveAllMCParticleRelationships();

@@ -596,6 +596,26 @@ StatusCode PandoraContentApiImpl::RemoveAllTrackClusterAssociations() const
 
 //------------------------------------------------------------------------------------------------------------------------------------------
 
+bool PandoraContentApiImpl::IsTrackClusterAssociationValid(const float lowEnergyCut, const float maxTrackClusterDistance,
+    const unsigned int maxSearchLayer, const float parallelDistanceCut, const float minTrackClusterCosAngle) const
+{
+    return this->GetManager<Cluster>()->IsTcaCacheValid(this->GetManager<Track>()->GetStateEpoch(),
+        this->GetManager<CaloHit>()->GetStateEpoch(), lowEnergyCut, maxTrackClusterDistance, maxSearchLayer,
+        parallelDistanceCut, minTrackClusterCosAngle);
+}
+
+//------------------------------------------------------------------------------------------------------------------------------------------
+
+void PandoraContentApiImpl::RecordTrackClusterAssociation(const float lowEnergyCut, const float maxTrackClusterDistance,
+    const unsigned int maxSearchLayer, const float parallelDistanceCut, const float minTrackClusterCosAngle) const
+{
+    this->GetManager<Cluster>()->RecordTcaCache(this->GetManager<Track>()->GetStateEpoch(),
+        this->GetManager<CaloHit>()->GetStateEpoch(), lowEnergyCut, maxTrackClusterDistance, maxSearchLayer,
+        parallelDistanceCut, minTrackClusterCosAngle);
+}
+
+//------------------------------------------------------------------------------------------------------------------------------------------
+
 StatusCode PandoraContentApiImpl::RemoveAllMCParticleRelationships() const
 {
     PANDORA_RETURN_RESULT_IF(STATUS_CODE_SUCCESS, !=, this->GetManager<MCParticle>()->RemoveAllMCParticleRelationships());

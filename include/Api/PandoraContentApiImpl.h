@@ -396,6 +396,12 @@ private:
      */
     StatusCode RemoveAllTrackClusterAssociations() const;
 
+    bool IsTrackClusterAssociationValid(const float lowEnergyCut, const float maxTrackClusterDistance,
+        const unsigned int maxSearchLayer, const float parallelDistanceCut, const float minTrackClusterCosAngle) const;
+
+    void RecordTrackClusterAssociation(const float lowEnergyCut, const float maxTrackClusterDistance,
+        const unsigned int maxSearchLayer, const float parallelDistanceCut, const float minTrackClusterCosAngle) const;
+
 
     /* MCParticle-related functions */
 

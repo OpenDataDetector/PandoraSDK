@@ -53,6 +53,7 @@ StatusCode ClusterManager::Create(const object_creation::Cluster::Parameters &pa
              throw StatusCodeException(STATUS_CODE_FAILURE);
 
         iter->second->push_back(pCluster);
+        this->BumpStateEpoch();
         return STATUS_CODE_SUCCESS;
     }
     catch (StatusCodeException &statusCodeException)
@@ -109,28 +110,40 @@ void ClusterManager::SetAvailability(const ClusterList *const pClusterList, bool
 
 StatusCode ClusterManager::AddToCluster(const Cluster *const pCluster, const CaloHit *const pCaloHit)
 {
-    return this->Modifiable(pCluster)->AddCaloHit(pCaloHit);
+    const StatusCode sc(this->Modifiable(pCluster)->AddCaloHit(pCaloHit));
+    if (STATUS_CODE_SUCCESS == sc)
+        this->BumpStateEpoch();
+    return sc;
 }
 
 //------------------------------------------------------------------------------------------------------------------------------------------
 
 StatusCode ClusterManager::RemoveFromCluster(const Cluster *const pCluster, const CaloHit *const pCaloHit)
 {
-    return this->Modifiable(pCluster)->RemoveCaloHit(pCaloHit);
+    const StatusCode sc(this->Modifiable(pCluster)->RemoveCaloHit(pCaloHit));
+    if (STATUS_CODE_SUCCESS == sc)
+        this->BumpStateEpoch();
+    return sc;
 }
 
 //------------------------------------------------------------------------------------------------------------------------------------------
 
 StatusCode ClusterManager::AddIsolatedToCluster(const Cluster *const pCluster, const CaloHit *const pCaloHit)
 {
-    return this->Modifiable(pCluster)->AddIsolatedCaloHit(pCaloHit);
+    const StatusCode sc(this->Modifiable(pCluster)->AddIsolatedCaloHit(pCaloHit));
+    if (STATUS_CODE_SUCCESS == sc)
+        this->BumpStateEpoch();
+    return sc;
 }
 
 //------------------------------------------------------------------------------------------------------------------------------------------
 
 StatusCode ClusterManager::RemoveIsolatedFromCluster(const Cluster *const pCluster, const CaloHit *const pCaloHit)
 {
-    return this->Modifiable(pCluster)->RemoveIsolatedCaloHit(pCaloHit);
+    const StatusCode sc(this->Modifiable(pCluster)->RemoveIsolatedCaloHit(pCaloHit));
+    if (STATUS_CODE_SUCCESS == sc)
+        this->BumpStateEpoch();
+    return sc;
 }
 
 //------------------------------------------------------------------------------------------------------------------------------------------
@@ -157,6 +170,7 @@ StatusCode ClusterManager::MergeAndDeleteClusters(const Cluster *const pClusterT
 
     clusterToDeleteIter = deleteListIter->second->erase(clusterToDeleteIter);
     delete pClusterToDelete;
+    this->BumpStateEpoch();
 
     return STATUS_CODE_SUCCESS;
 }
@@ -165,14 +179,20 @@ StatusCode ClusterManager::MergeAndDeleteClusters(const Cluster *const pClusterT
 
 StatusCode ClusterManager::AddTrackAssociation(const Cluster *const pCluster, const Track *const pTrack) const
 {
-    return this->Modifiable(pCluster)->AddTrackAssociation(pTrack);
+    const StatusCode sc(this->Modifiable(pCluster)->AddTrackAssociation(pTrack));
+    if (STATUS_CODE_SUCCESS == sc)
+        this->BumpStateEpoch();
+    return sc;
 }
 
 //------------------------------------------------------------------------------------------------------------------------------------------
 
 StatusCode ClusterManager::RemoveTrackAssociation(const Cluster *const pCluster, const Track *const pTrack) const
 {
-    return this->Modifiable(pCluster)->RemoveTrackAssociation(pTrack);
+    const StatusCode sc(this->Modifiable(pCluster)->RemoveTrackAssociation(pTrack));
+    if (STATUS_CODE_SUCCESS == sc)
+        this->BumpStateEpoch();
+    return sc;
 }
 
 //------------------------------------------------------------------------------------------------------------------------------------------
@@ -183,6 +203,9 @@ StatusCode ClusterManager::RemoveAllTrackAssociations() const
     {
         for (const Cluster *const pCluster : *mapEntry.second)
         {
+            if (pCluster->GetAssociatedTrackList().empty())
+                continue;
+
             const TrackList trackList(pCluster->GetAssociatedTrackList());
 
             for (const Track *const pTrack : trackList)
@@ -204,6 +227,9 @@ StatusCode ClusterManager::RemoveCurrentTrackAssociations(TrackList &danglingTra
 
     for (const Cluster *const pCluster : *iter->second)
     {
+        if (pCluster->GetAssociatedTrackList().empty())
+            continue;
+
         const TrackList trackList(pCluster->GetAssociatedTrackList());
 
         danglingTracks.insert(danglingTracks.end(), trackList.begin(), trackList.end());
@@ -223,6 +249,40 @@ StatusCode ClusterManager::RemoveTrackAssociations(const TrackToClusterMap &trac
         PANDORA_RETURN_RESULT_IF(STATUS_CODE_SUCCESS, !=, this->RemoveTrackAssociation(iter->second, iter->first));
 
     return STATUS_CODE_SUCCESS;
+}
+
+//------------------------------------------------------------------------------------------------------------------------------------------
+
+bool ClusterManager::IsTcaCacheValid(const uint64_t trackEpoch, const uint64_t caloHitEpoch, const float lowEnergyCut,
+    const float maxTrackClusterDistance, const unsigned int maxSearchLayer, const float parallelDistanceCut,
+    const float minTrackClusterCosAngle) const
+{
+    return (m_tcaCache.m_valid &&
+            (m_tcaCache.m_clusterEpoch == this->GetStateEpoch()) &&
+            (m_tcaCache.m_trackEpoch == trackEpoch) &&
+            (m_tcaCache.m_caloHitEpoch == caloHitEpoch) &&
+            (m_tcaCache.m_maxSearchLayer == maxSearchLayer) &&
+            (m_tcaCache.m_lowEnergyCut == lowEnergyCut) &&
+            (m_tcaCache.m_maxTrackClusterDistance == maxTrackClusterDistance) &&
+            (m_tcaCache.m_parallelDistanceCut == parallelDistanceCut) &&
+            (m_tcaCache.m_minTrackClusterCosAngle == minTrackClusterCosAngle));
+}
+
+//------------------------------------------------------------------------------------------------------------------------------------------
+
+void ClusterManager::RecordTcaCache(const uint64_t trackEpoch, const uint64_t caloHitEpoch, const float lowEnergyCut,
+    const float maxTrackClusterDistance, const unsigned int maxSearchLayer, const float parallelDistanceCut,
+    const float minTrackClusterCosAngle) const
+{
+    m_tcaCache.m_clusterEpoch = this->GetStateEpoch();
+    m_tcaCache.m_trackEpoch = trackEpoch;
+    m_tcaCache.m_caloHitEpoch = caloHitEpoch;
+    m_tcaCache.m_lowEnergyCut = lowEnergyCut;
+    m_tcaCache.m_maxTrackClusterDistance = maxTrackClusterDistance;
+    m_tcaCache.m_maxSearchLayer = maxSearchLayer;
+    m_tcaCache.m_parallelDistanceCut = parallelDistanceCut;
+    m_tcaCache.m_minTrackClusterCosAngle = minTrackClusterCosAngle;
+    m_tcaCache.m_valid = true;
 }
 
 } // namespace pandora

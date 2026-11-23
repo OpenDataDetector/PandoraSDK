@@ -151,6 +151,29 @@ private:
      */
     StatusCode RemoveTrackAssociations(const TrackToClusterMap &trackToClusterList) const;
 
+    bool IsTcaCacheValid(const uint64_t trackEpoch, const uint64_t caloHitEpoch, const float lowEnergyCut,
+        const float maxTrackClusterDistance, const unsigned int maxSearchLayer, const float parallelDistanceCut,
+        const float minTrackClusterCosAngle) const;
+
+    void RecordTcaCache(const uint64_t trackEpoch, const uint64_t caloHitEpoch, const float lowEnergyCut,
+        const float maxTrackClusterDistance, const unsigned int maxSearchLayer, const float parallelDistanceCut,
+        const float minTrackClusterCosAngle) const;
+
+    struct TcaCacheState
+    {
+        uint64_t        m_clusterEpoch = 0ULL;
+        uint64_t        m_trackEpoch = 0ULL;
+        uint64_t        m_caloHitEpoch = 0ULL;
+        float           m_lowEnergyCut = 0.f;
+        float           m_maxTrackClusterDistance = 0.f;
+        unsigned int    m_maxSearchLayer = 0u;
+        float           m_parallelDistanceCut = 0.f;
+        float           m_minTrackClusterCosAngle = 0.f;
+        bool            m_valid = false;
+    };
+
+    mutable TcaCacheState m_tcaCache;
+
     friend class PandoraContentApiImpl;
     friend class PandoraImpl;
 };

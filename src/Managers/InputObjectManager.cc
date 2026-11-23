@@ -48,6 +48,7 @@ StatusCode InputObjectManager<T>::CreateInputList()
     existingListIter->second->sort(PointerLessThan<T>());
 
     Manager<T>::m_currentListName = m_inputListName;
+    Manager<T>::BumpStateEpoch();
     return STATUS_CODE_SUCCESS;
 }
 
@@ -81,6 +82,7 @@ StatusCode InputObjectManager<T>::SaveList(const std::string &listName, const Ob
 
     *(Manager<T>::m_nameToListMap[listName]) = objectList;
     Manager<T>::m_savedLists.insert(listName);
+    Manager<T>::BumpStateEpoch();
 
     return STATUS_CODE_SUCCESS;
 }
@@ -103,18 +105,35 @@ StatusCode InputObjectManager<T>::AddObjectsToList(const std::string &listName, 
     if (pSavedList == &objectList)
         return STATUS_CODE_INVALID_PARAMETER;
 
-    // ATTN For look-up efficiency
-    std::unordered_set<const T*> savedSet(pSavedList->begin(), pSavedList->end());
+    if (objectList.empty())
+        return STATUS_CODE_SUCCESS;
 
-    for (const T *const pT : objectList)
+    if ((pSavedList->size() + objectList.size()) <= 32u)
     {
-        if (savedSet.count(pT))
-            return STATUS_CODE_ALREADY_PRESENT;
+        for (const T *const pT : objectList)
+        {
+            if (pSavedList->end() != std::find(pSavedList->begin(), pSavedList->end(), pT))
+                return STATUS_CODE_ALREADY_PRESENT;
 
-        pSavedList->push_back(pT);
-        (void) savedSet.insert(pT);
+            pSavedList->push_back(pT);
+        }
+    }
+    else
+    {
+        // ATTN For look-up efficiency
+        std::unordered_set<const T*> savedSet(pSavedList->begin(), pSavedList->end());
+
+        for (const T *const pT : objectList)
+        {
+            if (savedSet.count(pT))
+                return STATUS_CODE_ALREADY_PRESENT;
+
+            pSavedList->push_back(pT);
+            (void) savedSet.insert(pT);
+        }
     }
 
+    Manager<T>::BumpStateEpoch();
     return STATUS_CODE_SUCCESS;
 }
 
@@ -133,13 +152,20 @@ StatusCode InputObjectManager<T>::RemoveObjectsFromList(const std::string &listN
     if (pSavedList == &objectList)
         return STATUS_CODE_INVALID_PARAMETER;
 
+    bool anyRemoved(false);
     for (const T *const pT : objectList)
     {
         typename ObjectList::iterator savedObjectIter = std::find(pSavedList->begin(), pSavedList->end(), pT);
 
         if (pSavedList->end() != savedObjectIter)
+        {
             savedObjectIter = pSavedList->erase(savedObjectIter);
+            anyRemoved = true;
+        }
     }
+
+    if (anyRemoved)
+        Manager<T>::BumpStateEpoch();
 
     return STATUS_CODE_SUCCESS;
 }

@@ -410,6 +410,14 @@ public:
      */
     static pandora::StatusCode RemoveAllTrackClusterAssociations(const pandora::Algorithm &algorithm);
 
+    static bool IsTrackClusterAssociationValid(const pandora::Algorithm &algorithm, const float lowEnergyCut,
+        const float maxTrackClusterDistance, const unsigned int maxSearchLayer, const float parallelDistanceCut,
+        const float minTrackClusterCosAngle);
+
+    static void RecordTrackClusterAssociation(const pandora::Algorithm &algorithm, const float lowEnergyCut,
+        const float maxTrackClusterDistance, const unsigned int maxSearchLayer, const float parallelDistanceCut,
+        const float minTrackClusterCosAngle);
+
 
     /* MCParticle-related functions */
 

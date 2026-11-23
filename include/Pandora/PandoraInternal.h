@@ -119,6 +119,42 @@ inline std::string TypeToString(const T &t)
 }
 
 template <>
+inline std::string TypeToString(const int &t)
+{
+    return std::to_string(t);
+}
+
+template <>
+inline std::string TypeToString(const unsigned int &t)
+{
+    return std::to_string(t);
+}
+
+template <>
+inline std::string TypeToString(const long &t)
+{
+    return std::to_string(t);
+}
+
+template <>
+inline std::string TypeToString(const unsigned long &t)
+{
+    return std::to_string(t);
+}
+
+template <>
+inline std::string TypeToString(const long long &t)
+{
+    return std::to_string(t);
+}
+
+template <>
+inline std::string TypeToString(const unsigned long long &t)
+{
+    return std::to_string(t);
+}
+
+template <>
 inline std::string TypeToString(const void *const &t)
 {
     const uintptr_t address(reinterpret_cast<uintptr_t>(t));

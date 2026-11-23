@@ -180,6 +180,11 @@ protected:
 
     std::string                     m_currentListName;                  ///< The name of the current list
     StringSet                       m_savedLists;                       ///< The set of saved lists
+    mutable uint64_t                m_stateEpoch;                       ///< Monotonic state mutation counter
+
+public:
+    uint64_t GetStateEpoch() const { return m_stateEpoch; }
+    void BumpStateEpoch() const { ++m_stateEpoch; }
 };
 
 } // namespace pandora
