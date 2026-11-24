@@ -15,6 +15,8 @@
 #include "Pandora/ObjectCreation.h"
 #include "Pandora/StatusCodes.h"
 
+#include <cstdint>
+
 namespace pandora
 {
 
@@ -276,6 +278,13 @@ public:
      */
     void GetClusterSpanZ(const float xmin, const float xmax, float &zmin, float &zmax) const;
 
+    /**
+     *  @brief  Get monotonic topology revision epoch for caching pure functions of cluster hits
+     *
+     *  @return The fit cache epoch
+     */
+    uint64_t GetFitCacheEpoch() const;
+
 protected:
     /**
      *  @brief  Constructor
@@ -461,6 +470,7 @@ protected:
     bool                        m_isAvailable;                  ///< Whether the cluster is available to be added to a particle flow object
     mutable const ClusterList  *m_pOwnerClusterList;            ///< Owning ClusterManager list for O(1) iterator lookup
     mutable ClusterList::iterator m_ownerListIter;              ///< Iterator into m_pOwnerClusterList
+    uint64_t                    m_fitCacheEpoch;                ///< Monotonic hit-content epoch for O(1) fit/geometry cache lookup
 
     friend class ClusterManager;
     friend class AlgorithmObjectManager<Cluster>;
@@ -591,6 +601,13 @@ inline bool Cluster::IsAvailable() const
 inline void Cluster::SetAvailability(bool isAvailable)
 {
     m_isAvailable = isAvailable;
+}
+
+//------------------------------------------------------------------------------------------------------------------------------------------
+
+inline uint64_t Cluster::GetFitCacheEpoch() const
+{
+    return m_fitCacheEpoch;
 }
 
 } // namespace pandora

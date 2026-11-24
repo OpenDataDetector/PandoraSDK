@@ -24,6 +24,11 @@
 namespace pandora
 {
 
+namespace
+{
+    thread_local uint64_t t_nextClusterFitEpoch(0ULL);
+}
+
 const Track *Cluster::GetTrackSeed() const
 {
     if (!m_pTrackSeed)
@@ -242,7 +247,8 @@ Cluster::Cluster(const object_creation::Cluster::Parameters &parameters) :
     m_isFitUpToDate(false),
     m_isAvailable(true),
     m_pOwnerClusterList(nullptr),
-    m_ownerListIter()
+    m_ownerListIter(),
+    m_fitCacheEpoch(++t_nextClusterFitEpoch)
 {
     if (parameters.m_caloHitList.empty() && parameters.m_isolatedCaloHitList.empty() && !parameters.m_pTrack.IsInitialized())
         throw StatusCodeException(STATUS_CODE_INVALID_PARAMETER);
@@ -472,6 +478,47 @@ void Cluster::UpdateLayerHitTypeCache(const unsigned int pseudoLayer, InputHitTy
     if ((m_orderedCaloHitList.end() == listIter) || (listIter->second->empty()))
         throw StatusCodeException(STATUS_CODE_INVALID_PARAMETER);
 
+    float energies[16];
+    uint16_t presentMask(0u);
+    bool hasOutOfRangeType(false);
+
+    for (const CaloHit *const pCaloHit : *listIter->second)
+    {
+        const unsigned int htIdx(static_cast<unsigned int>(pCaloHit->GetHitType()));
+        if (htIdx >= 16u)
+        {
+            hasOutOfRangeType = true;
+            break;
+        }
+
+        const uint16_t bit(static_cast<uint16_t>(1u << htIdx));
+        if (0u != (presentMask & bit))
+        {
+            energies[htIdx] += pCaloHit->GetHadronicEnergy();
+        }
+        else
+        {
+            presentMask |= bit;
+            energies[htIdx] = pCaloHit->GetHadronicEnergy();
+        }
+    }
+
+    if (!hasOutOfRangeType)
+    {
+        float highestEnergy(0.f);
+        while (0u != presentMask)
+        {
+            const unsigned int idx(static_cast<unsigned int>(__builtin_ctz(presentMask)));
+            presentMask &= static_cast<uint16_t>(presentMask - 1u);
+            if (energies[idx] > highestEnergy)
+            {
+                layerHitType = static_cast<HitType>(idx);
+                highestEnergy = energies[idx];
+            }
+        }
+        return;
+    }
+
     HitTypeToEnergyMap hitTypeToEnergyMap;
 
     for (const CaloHit *const pCaloHit : *listIter->second)
@@ -594,6 +641,7 @@ StatusCode Cluster::ResetProperties()
 
 void Cluster::ResetOutdatedProperties()
 {
+    m_fitCacheEpoch = ++t_nextClusterFitEpoch;
     m_isFitUpToDate = false;
     m_isDirectionUpToDate = false;
     m_initialDirection.SetValues(0.f, 0.f, 0.f);

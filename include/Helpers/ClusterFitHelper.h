@@ -11,6 +11,9 @@
 #include "Pandora/PandoraInputTypes.h"
 #include "Pandora/PandoraInternal.h"
 
+#include <cmath>
+#include <limits>
+
 namespace pandora
 {
 
@@ -317,6 +320,29 @@ inline float ClusterFitPoint::GetEnergy() const
 inline unsigned int ClusterFitPoint::GetPseudoLayer() const
 {
     return m_pseudoLayer;
+}
+
+//------------------------------------------------------------------------------------------------------------------------------------------
+
+inline bool ClusterFitPoint::operator<(const ClusterFitPoint &rhs) const
+{
+    constexpr float eps(std::numeric_limits<float>::epsilon());
+    const float dz(rhs.m_position.GetZ() - m_position.GetZ());
+
+    if (std::fabs(dz) > eps)
+        return (dz > eps);
+
+    const float dx(rhs.m_position.GetX() - m_position.GetX());
+
+    if (std::fabs(dx) > eps)
+        return (dx > eps);
+
+    const float dy(rhs.m_position.GetY() - m_position.GetY());
+
+    if (std::fabs(dy) > eps)
+        return (dy > eps);
+
+    return (m_energy > rhs.m_energy);
 }
 
 //------------------------------------------------------------------------------------------------------------------------------------------
